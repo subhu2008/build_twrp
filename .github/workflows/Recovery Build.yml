@@ -158,41 +158,6 @@ jobs:
       with:
         swap-size-gb: 12
 
-    - name: Allow recovery FBE decrypt when per_boot_key generation fails
-      run: |
-        python3 - system/vold/FsCrypt.cpp << 'PYEOF'
-        import sys
-        p = sys.argv[1]
-        text = open(p, "r", encoding="utf-8").read()
-        old = (
-            "    KeyBuffer per_boot_key;\n"
-            "    if (!generateStorageKey(makeGen(options), &per_boot_key)) return false;\n"
-            "    EncryptionPolicy per_boot_policy;\n"
-            "    if (!install_storage_key(DATA_MNT_POINT, options, per_boot_key, &per_boot_policy)) return false;\n"
-            "    std::string per_boot_ref_filename = std::string(\"/data\") + fscrypt_key_per_boot_ref;\n"
-            "    if (!android::vold::writeStringToFile(per_boot_policy.key_raw_ref, per_boot_ref_filename))\n"
-            "        return false;\n"
-            "    LOG(INFO) << \"Wrote per boot key reference to:\" << per_boot_ref_filename;"
-        )
-        new = (
-            "    KeyBuffer per_boot_key;\n"
-            "    if (generateStorageKey(makeGen(options), &per_boot_key)) {\n"
-            "        EncryptionPolicy per_boot_policy;\n"
-            "        if (!install_storage_key(DATA_MNT_POINT, options, per_boot_key, &per_boot_policy)) return false;\n"
-            "        std::string per_boot_ref_filename = std::string(\"/data\") + fscrypt_key_per_boot_ref;\n"
-            "        if (!android::vold::writeStringToFile(per_boot_policy.key_raw_ref, per_boot_ref_filename))\n"
-            "            return false;\n"
-            "        LOG(INFO) << \"Wrote per boot key reference to:\" << per_boot_ref_filename;\n"
-            "    } else {\n"
-            "        LOG(WARNING) << \"Skipping per_boot_key generation (not required for recovery decrypt)\";\n"
-            "    }"
-        )
-        assert text.count(old) == 1, f"Expected 1 match in {p}, got {text.count(old)}"
-        open(p, "w", encoding="utf-8").write(text.replace(old, new, 1))
-        print("Patched", p)
-        PYEOF
-      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
-
     - name: Building recovery
       run: |
         set +e
